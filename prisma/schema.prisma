@@ -1,0 +1,233 @@
+// Smart Flood Alarm Technology - Database Schema
+// Bacoor City Flood Early Warning System
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Barangay/Location Management
+model Barangay {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  code        String   @unique
+  latitude    Float
+  longitude   Float
+  elevation   Float    // meters above sea level
+  population  Int?
+  riskLevel   String   @default("MODERATE") // LOW, MODERATE, HIGH, CRITICAL
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  sensors     Sensor[]
+  alerts      Alert[]
+}
+
+// Sensor Device Management
+model Sensor {
+  id              String   @id @default(cuid())
+  deviceId        String   @unique
+  name            String
+  type            String   // ULTRASONIC, FLOAT, RAINFALL, COMBINED
+  status          String   @default("ACTIVE") // ACTIVE, INACTIVE, MAINTENANCE, OFFLINE
+  firmwareVersion String?
+  lastMaintenance DateTime?
+  nextMaintenance DateTime?
+  batteryLevel    Float?   // percentage 0-100
+  signalStrength  Float?   // percentage 0-100
+  installedAt     DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  barangayId      String
+  barangay        Barangay @relation(fields: [barangayId], references: [id])
+  
+  waterLevels     WaterLevel[]
+  rainfallData    RainfallData[]
+  alerts          Alert[]
+}
+
+// Water Level Readings
+model WaterLevel {
+  id              String   @id @default(cuid())
+  level           Float    // in centimeters
+  rawDistance     Float?   // raw sensor distance in cm
+  temperature     Float?   // ambient temperature
+  humidity        Float?   // ambient humidity
+  status          String   @default("NORMAL") // NORMAL, ELEVATED, WARNING, CRITICAL
+  timestamp       DateTime @default(now())
+  
+  sensorId        String
+  sensor          Sensor  @relation(fields: [sensorId], references: [id])
+  
+  @@index([sensorId, timestamp])
+}
+
+// Rainfall Data
+model RainfallData {
+  id              String   @id @default(cuid())
+  intensity       Float    // mm/hour
+  accumulation    Float    // total mm since last reset
+  duration        Int?     // minutes of continuous rain
+  timestamp       DateTime @default(now())
+  
+  sensorId        String
+  sensor          Sensor  @relation(fields: [sensorId], references: [id])
+  
+  @@index([sensorId, timestamp])
+}
+
+// Alert/Warning Management
+model Alert {
+  id              String   @id @default(cuid())
+  type            String   // WATER_LEVEL, RAINFALL, SYSTEM, TEST
+  severity        String   // INFO, WARNING, CRITICAL, EMERGENCY
+  title           String
+  message         String
+  status          String   @default("ACTIVE") // ACTIVE, ACKNOWLEDGED, RESOLVED, DISMISSED
+  waterLevel      Float?
+  threshold       Float?
+  smsSent         Boolean  @default(false)
+  pushSent        Boolean  @default(false)
+  sirenActivated  Boolean  @default(false)
+  acknowledgedBy  String?
+  acknowledgedAt  DateTime?
+  resolvedAt      DateTime?
+  timestamp       DateTime @default(now())
+  
+  barangayId      String
+  barangay        Barangay @relation(fields: [barangayId], references: [id])
+  
+  sensorId        String?
+  sensor          Sensor?  @relation(fields: [sensorId], references: [id])
+  
+  notifications   Notification[]
+  
+  @@index([barangayId, timestamp])
+  @@index([status, severity])
+}
+
+// Notification Log
+model Notification {
+  id              String   @id @default(cuid())
+  type            String   // SMS, PUSH, EMAIL, SIREN
+  recipient       String
+  message         String
+  status          String   @default("PENDING") // PENDING, SENT, FAILED, DELIVERED
+  sentAt          DateTime?
+  deliveredAt     DateTime?
+  errorMessage    String?
+  createdAt       DateTime @default(now())
+  
+  alertId         String
+  alert           Alert   @relation(fields: [alertId], references: [id])
+  
+  @@index([alertId])
+}
+
+// System Configuration
+model SystemConfig {
+  id              String   @id @default(cuid())
+  key             String   @unique
+  value           String
+  description     String?
+  category        String   @default("GENERAL") // GENERAL, THRESHOLD, NOTIFICATION, SYSTEM
+  updatedAt       DateTime @updatedAt
+}
+
+// Threshold Settings per Location
+model ThresholdConfig {
+  id              String   @id @default(cuid())
+  barangayId      String
+  normalLevel     Float    @default(30)    // cm - normal water level
+  elevatedLevel   Float    @default(50)    // cm - elevated warning
+  warningLevel    Float    @default(80)    // cm - warning level
+  criticalLevel   Float    @default(100)   // cm - critical emergency
+  rainfallWarning Float    @default(20)    // mm/h - rainfall warning threshold
+  rainfallCritical Float   @default(40)    // mm/h - rainfall critical threshold
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// Alert Recipients (LGU Officials, Community Leaders)
+model AlertRecipient {
+  id              String   @id @default(cuid())
+  name            String
+  role            String   // LGU_OFFICIAL, BARANGAY_CAPTAIN, RESCUE_TEAM, COMMUNITY_LEADER
+  phone           String
+  email           String?
+  barangayId      String?
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  @@index([barangayId])
+}
+
+// Historical Flood Events
+model FloodEvent {
+  id              String   @id @default(cuid())
+  barangayId      String
+  startDate       DateTime
+  endDate         DateTime?
+  peakLevel       Float    // cm
+  duration        Int?     // hours
+  damageReport    String?
+  casualties      Int      @default(0)
+  evacuated       Int      @default(0)
+  status          String   @default("ONGOING") // ONGOING, RESOLVED
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// System Audit Log
+model AuditLog {
+  id              String   @id @default(cuid())
+  action          String
+  entityType      String
+  entityId        String?
+  details         String?
+  userId          String?
+  ipAddress       String?
+  timestamp       DateTime @default(now())
+  
+  @@index([entityType, entityId])
+}
+
+// User Authentication
+model User {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  password        String   // Hashed password
+  name            String
+  phone           String?
+  role            String   @default("USER") // ADMIN, OPERATOR, USER
+  status          String   @default("ACTIVE") // ACTIVE, INACTIVE, SUSPENDED
+  barangayId      String?  // For users assigned to specific barangay
+  lastLogin       DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  sessions        Session[]
+  
+  @@index([email])
+  @@index([role])
+}
+
+// User Sessions
+model Session {
+  id              String   @id @default(cuid())
+  userId          String
+  token           String   @unique
+  expiresAt       DateTime
+  createdAt       DateTime @default(now())
+  
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([token])
+}

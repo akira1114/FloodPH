@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Bacoor Flood Alert",
+    "slug": "bacoor-flood-alert",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "bacoor-flood",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.bacoor.floodalert",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "We need your location to show nearby flood alerts."
+      }
+    },
+    "android": {
+      "package": "com.bacoor.floodalert",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "VIBRATE"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-location"
+    ],
+    "extra": {
+      "router": {
+        "origin": false
+      }
+    }
+  }
+}
